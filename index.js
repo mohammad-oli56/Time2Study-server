@@ -191,6 +191,39 @@ async function run() {
             }
         });
 
+        // for upload materials
+        app.put('/upload/:id', async (req, res) => {
+            const id = req.params.id;
+            const { material, message } = req.body;
+
+            try {
+                const result = await sessionCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    {
+                        $set: {
+                            material,
+                            message,
+                            uploadedAt: new Date()
+                        }
+                    },
+                    { upsert: true }
+                );
+
+                res.send({ success: true, result });
+            } catch (error) {
+                console.error('Upload error:', error);
+                res.status(500).send({ success: false, message: 'Failed to upload material' });
+            }
+        });
+
+
+        // 
+        app.get('/upload/:id', async (req, res) => {
+            const id = req.params.id;
+            const result = await sessionCollection.findOne({ _id: new ObjectId(id) });
+            res.send(result);
+        });
+
         // get my order sesstion
         // My session details API route
         app.get('/my-session-details', async (req, res) => {
