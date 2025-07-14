@@ -1,0 +1,266 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+const e = require('cors');
+const stripe = require('stripe')(process.env.STRIPE_KEY);
+
+const app = express();
+const port = process.env.PORT || 5000;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// MongoDB URI
+const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.otshaem.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
+
+const client = new MongoClient(uri, {
+    serverApi: {
+        version: ServerApiVersion.v1,
+        strict: true,
+        deprecationErrors: true,
+    },
+});
+
+async function run() {
+    try {
+        await client.connect();
+        const db = client.db("time2study");
+        const sessionCollection = db.collection("sessions");
+        const ordersCollection = db.collection("orders");
+        const usersCollection = db.collection("users"); // Uncomment if needed
+        const noteCollection = db.collection("notes")
+
+        // ✅ Get all sessions
+        app.get('/sessions-allget', async (req, res) => {
+            try {
+                const sessions = await sessionCollection.find().toArray();
+                res.send(sessions);
+            } catch (err) {
+                console.error("Error fetching sessions:", err);
+                res.status(500).send({ message: "Failed to fetch sessions" });
+            }
+        });
+
+        // ✅ Get session by ID
+        app.get('/sesstion-byid/:id', async (req, res) => {
+            const id = req.params.id;
+            const query = { _id: new ObjectId(id) };
+            const result = await sessionCollection.findOne(query);
+            res.send(result);
+        });
+
+        // ✅ Create Payment Intent (Stripe)
+        app.post('/creat-payment-intent', async (req, res) => {
+            try {
+                const { sessionId } = req.body;
+
+                const session = await sessionCollection.findOne({ _id: new ObjectId(sessionId) });
+                if (!session) {
+                    return res.status(404).send({ message: 'Session not found' });
+                }
+
+                const fee = parseFloat(session.fee);
+                if (isNaN(fee)) {
+                    return res.status(400).send({ message: 'Invalid fee in session data' });
+                }
+
+                const amount = Math.round(fee * 100); // convert to cents
+
+                const { client_secret } = await stripe.paymentIntents.create({
+                    amount,
+                    currency: 'usd',
+                    automatic_payment_methods: {
+                        enabled: true,
+                    },
+                });
+
+
+                res.send({ clientSecret: client_secret });
+
+            } catch (error) {
+                console.error("❌ Stripe Error:", error);
+                res.status(500).send({ message: "Payment intent creation failed" });
+            }
+        });
+
+        //save order data in order collection
+        app.post('/order', async (req, res) => {
+            const orderdata = req.body
+            const result = await ordersCollection.insertOne(orderdata)
+            res.send(result)
+        })
+        //save or update user info in db
+        app.post('/user', async (req, res) => {
+            const userData = req.body
+            userData.role = 'customer'
+            userData.created_at = new Date().toISOString()
+            userData.last_login = new Date().toISOString()
+
+            const query = {
+                email: userData?.email
+            }
+
+            const alreadyExists = await usersCollection.findOne(query)
+
+            if (!!alreadyExists) {
+                console.log('user update')
+                const result = await usersCollection.updateOne(
+                    query,
+                    {
+                        $set: {
+                            last_login: new Date().toISOString(),
+                        },
+                    }
+                );
+                return res.send(result)
+            }
+            console.log('user create')
+            console.log(!!alreadyExists)
+            const result = await usersCollection.insertOne(userData)
+            res.send(result)
+        })
+        // get user role 
+        app.get('/user/role/:email', async (req, res) => {
+            const email = req.params.email
+            const result = await usersCollection.findOne({ email })
+            res.send({ role: result?.role })
+        })
+
+        // note make 
+        app.post('/create-note', async (req, res) => {
+            console.log("✅ Request Body:", req.body); // Log incoming data
+
+            try {
+                const result = await noteCollection.insertOne(req.body);
+                console.log("✅ MongoDB Insert Result:", result);
+                res.status(200).send(result);
+            } catch (error) {
+                console.error("❌ Insert Error:", error);
+                res.status(500).send({ message: "Failed to insert note", error });
+            }
+        });
+
+        //  find note
+        app.get('/get-notes', async (req, res) => {
+            const email = req.query.email
+            const query = { email: email }
+            const result = await noteCollection.find(query).sort({ createdAt: -1 }).toArray()
+            res.send(result)
+        })
+
+        // find session not use 
+        app.get('/find-session', async (req, res) => {
+            const sessionId = req.query.sessionId; // ?sessionId=6873d0b3385031c1f48b8f7e
+
+            try {
+                const query = { sessionId: sessionId }; // string হিসেবে খুঁজছে
+                const result = await paymentCollection.findOne(query);
+
+                if (result) {
+                    res.send(result);
+                } else {
+                    res.status(404).send({ message: 'Session not found' });
+                }
+            } catch (error) {
+                console.error('Error finding session:', error);
+                res.status(500).send({ message: 'Server Error' });
+            }
+        });
+
+        // for try {get history payment with email} not use
+        app.get('/my-session', async (req, res) => {
+            const email = req.query.email;
+
+            if (!email) {
+                return res.status(400).send({ message: 'Email is required' });
+            }
+
+            try {
+                const orders = await sessionCollection.find({ email }).toArray();
+
+                if (orders.length === 0) {
+                    return res.status(404).send({ message: 'No orders found for this email' });
+                }
+
+                res.send(orders);
+            } catch (error) {
+                console.error('Error fetching orders:', error);
+                res.status(500).send({ message: 'Server Error' });
+            }
+        });
+
+        // get my order sesstion
+        // My session details API route
+        app.get('/my-session-details', async (req, res) => {
+            // ইউজার ইমেইল query parameter থেকে নিচ্ছে
+            const email = req.query.email;
+
+            // যদি ইমেইল না থাকে, তাহলে error রিটার্ন করবে
+            if (!email) {
+                return res.status(400).send({ message: 'Email is required' });
+            }
+
+            try {
+                // ১. ordersCollection থেকে ঐ ইমেইলের সব অর্ডার ডেটা বের করা হচ্ছে
+                const orders = await ordersCollection.find({ email }).toArray();
+
+                // ২. যদি কোনো অর্ডার না মেলে, তাহলে 404 রেসপন্স দিবে
+                if (orders.length === 0) {
+                    return res.status(404).send({ message: 'No orders found for this email' });
+                }
+
+                // ৩. অর্ডার গুলো থেকে শুধু sessionId গুলো আলাদা করা হচ্ছে
+                const sessionIds = orders.map(order => order.sessionId);
+
+                // ৪. sessionId গুলো ব্যবহার করে sessionCollection থেকে সংশ্লিষ্ট session ডেটা আনা হচ্ছে
+                const sessions = await sessionCollection.find({
+                    // MongoDB এর _id ফিল্ডগুলো সব ObjectId হওয়ায় map করে ObjectId বানানো হচ্ছে
+                    _id: { $in: sessionIds.map(id => new ObjectId(id)) }
+                }).toArray();
+
+                // ৫. ফাইনালি, সব session details ক্লায়েন্টে পাঠানো হচ্ছে
+                res.send(sessions);
+
+            } catch (error) {
+                // যদি কোনো error হয়, তাহলে সেটা কনসোলে দেখায় এবং 500 error রিটার্ন করে
+                console.error('Error fetching sessions:', error);
+                res.status(500).send({ message: 'Server Error' });
+            }
+        });
+
+        // সার্ভার লিসেন করছে নির্ধারিত পোর্টে (যেমন: 5000)
+        app.listen(port, () => {
+            console.log(`Server running on http://localhost:${port}`);
+        });
+
+
+
+
+
+        // ✅ Add a session
+        app.post('/sessions-add', async (req, res) => {
+            const userData = req.body;
+            console.log("📥 Received new session:", userData);
+            const result = await sessionCollection.insertOne(userData);
+            res.send(result);
+        });
+
+
+    } catch (err) {
+        console.error("❌ MongoDB Error:", err);
+    }
+}
+
+run();
+
+// Root
+app.get('/', (req, res) => {
+    res.send("✅ Server is running: Assignment 11");
+});
+
+// Listen
+app.listen(port, () => {
+    console.log(`🚀 Server listening on port ${port}`);
+});
