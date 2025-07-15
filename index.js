@@ -150,6 +150,33 @@ async function run() {
             res.send(result)
         })
 
+        // delete note
+        app.delete('/materials-delete/:id', async (req, res) => {
+            const id = req.params.id;
+            const query = { _id: new ObjectId(id) }
+            const result = await noteCollection.deleteOne(query)
+            res.send(result)
+        })
+
+        // update note
+        app.put('/update-note/:id', async (req, res) => {
+            const id = req.params.id;
+            const filter = { _id: new ObjectId(id) };
+            const note = req.body;
+
+            const updateDoc = {
+                $set: note,
+            };
+
+            try {
+                const result = await noteCollection.updateOne(filter, updateDoc);
+                res.send(result);
+            } catch (err) {
+                res.status(500).send({ message: 'Update failed' });
+            }
+        });
+
+
         // find session not use 
         app.get('/find-session', async (req, res) => {
             const sessionId = req.query.sessionId; // ?sessionId=6873d0b3385031c1f48b8f7e
@@ -215,6 +242,117 @@ async function run() {
                 res.status(500).send({ success: false, message: 'Failed to upload material' });
             }
         });
+
+
+
+        // get all user
+        app.get('/all-users', async (req, res) => {
+            const adminEmail = req.query.adminEmail;
+
+            try {
+                const result = await usersCollection
+                    .find({ email: { $ne: adminEmail } }) // $ne = not equal
+                    .toArray();
+
+                res.send(result);
+            } catch (error) {
+                console.error(error);
+                res.status(500).send({ message: 'Server Error' });
+            }
+        });
+
+        // update role
+        app.patch('/users/:id', async (req, res) => {
+            const userId = req.params.id;
+            const { role } = req.body;
+
+            if (!role) {
+                return res.status(400).send({ message: 'Role is required' });
+            }
+
+            try {
+                const result = await usersCollection.updateOne(
+                    { _id: new ObjectId(userId) },
+                    { $set: { role, status: 'verified' } } // ✅ both inside $set
+                );
+
+                res.send(result); // result.modifiedCount, etc.
+            } catch (err) {
+                console.error(err);
+                res.status(500).send({ message: 'Update failed' });
+            }
+        });
+
+        // reject
+        // Reject tutor request
+        app.patch('/reject-request/:id', async (req, res) => {
+            const id = req.params.id;
+            const { message } = req.body;
+
+            try {
+                const result = await usersCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    {
+                        $set: {
+                            status: 'rejected',
+                            rejectionNote: message || 'Request was rejected by admin.',
+                        },
+                    }
+                );
+
+                res.send(result);
+            } catch (error) {
+                console.error('Reject Error:', error);
+                res.status(500).send({ message: 'Reject failed' });
+            }
+        });
+        //apvove
+        app.patch('/users-aproved/:id', async (req, res) => {
+  const userId = req.params.id;
+  const { role, status } = req.body;
+
+  try {
+    const result = await usersCollection.updateOne(
+      { _id: new ObjectId(userId) },
+      { $set: { role, status } }
+    );
+
+    res.send(result);
+  } catch (error) {
+    console.error(error);
+    res.status(500).send({ message: "Update failed" });
+  }
+});
+
+
+
+        // become tutor
+        app.patch('/become-tutor/:email', async (req, res) => {
+            const userEmail = req.params.email;
+            const formData = req.body;
+
+            try {
+                const result = await usersCollection.updateOne(
+                    { email: userEmail }, // Filter by email
+                    {
+                        $set: {
+                            status: 'requested',
+                            age: formData.age,
+                            subjects: formData.subjects,
+                            hasExperience: formData.hasExperience,
+
+                            professionalNote: formData.professionalNote
+                        }
+                    }
+                );
+
+                res.send(result);
+            } catch (err) {
+                console.error(err);
+                res.status(500).send({ message: 'Update failed' });
+            }
+        });
+
 
 
         // 
