@@ -243,6 +243,30 @@ async function run() {
             }
         });
 
+        // admin delete materials
+       app.patch('/materials-remove/:id', async (req, res) => {
+  const id = req.params.id;
+
+  try {
+    const result = await sessionCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $unset: { material: "", message: "", uploadedAt: "" } } // ফিল্ডগুলো মুছে ফেলুন
+    );
+
+    if (result.modifiedCount > 0) {
+      res.send({ success: true });
+    } else {
+      res.status(404).send({ success: false, message: 'Material not found' });
+    }
+  } catch (error) {
+    console.error('Material remove error:', error);
+    res.status(500).send({ success: false, message: 'Server error' });
+  }
+});
+
+
+
+
 
 
         // get all user
@@ -308,21 +332,21 @@ async function run() {
         });
         //apvove
         app.patch('/users-aproved/:id', async (req, res) => {
-  const userId = req.params.id;
-  const { role, status } = req.body;
+            const userId = req.params.id;
+            const { role, status } = req.body;
 
-  try {
-    const result = await usersCollection.updateOne(
-      { _id: new ObjectId(userId) },
-      { $set: { role, status } }
-    );
+            try {
+                const result = await usersCollection.updateOne(
+                    { _id: new ObjectId(userId) },
+                    { $set: { role, status } }
+                );
 
-    res.send(result);
-  } catch (error) {
-    console.error(error);
-    res.status(500).send({ message: "Update failed" });
-  }
-});
+                res.send(result);
+            } catch (error) {
+                console.error(error);
+                res.status(500).send({ message: "Update failed" });
+            }
+        });
 
 
 
