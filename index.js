@@ -244,29 +244,25 @@ async function run() {
         });
 
         // admin delete materials
-       app.patch('/materials-remove/:id', async (req, res) => {
-  const id = req.params.id;
+        app.patch('/materials-remove/:id', async (req, res) => {
+            const id = req.params.id;
 
-  try {
-    const result = await sessionCollection.updateOne(
-      { _id: new ObjectId(id) },
-      { $unset: { material: "", message: "", uploadedAt: "" } } // ফিল্ডগুলো মুছে ফেলুন
-    );
+            try {
+                const result = await sessionCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $unset: { material: "", message: "", uploadedAt: "" } } // ফিল্ডগুলো মুছে ফেলুন
+                );
 
-    if (result.modifiedCount > 0) {
-      res.send({ success: true });
-    } else {
-      res.status(404).send({ success: false, message: 'Material not found' });
-    }
-  } catch (error) {
-    console.error('Material remove error:', error);
-    res.status(500).send({ success: false, message: 'Server error' });
-  }
-});
-
-
-
-
+                if (result.modifiedCount > 0) {
+                    res.send({ success: true });
+                } else {
+                    res.status(404).send({ success: false, message: 'Material not found' });
+                }
+            } catch (error) {
+                console.error('Material remove error:', error);
+                res.status(500).send({ success: false, message: 'Server error' });
+            }
+        });
 
 
         // get all user
