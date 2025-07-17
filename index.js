@@ -51,6 +51,27 @@ async function run() {
             res.send(result);
         });
 
+        // statuse change session 
+          app.patch('/sessions-status/:id', async (req, res) => {
+            const id = req.params.id;
+            const { status } = req.body;
+
+            if (!['approved', 'rejected', 'not-approved'].includes(status)) {
+                return res.status(400).send({ message: 'Invalid status value' });
+            }
+
+            try {
+                const result = await sessionCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: { status } }
+                );
+
+                res.send(result);
+            } catch (err) {
+                res.status(500).send({ message: 'Failed to update status', error: err.message });
+            }
+        });
+
         // ✅ Create Payment Intent (Stripe)
         app.post('/creat-payment-intent', async (req, res) => {
             try {
