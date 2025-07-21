@@ -43,6 +43,36 @@ async function run() {
             }
         });
 
+        app.get('/sessions-approved', async (req, res) => {
+            const page = parseInt(req.query.page) || 1;
+            const limit = parseInt(req.query.limit) || 10;
+            const skip = (page - 1) * limit;
+
+            try {
+                const result = await sessionCollection
+                    .find({ status: 'approved' })
+                    .skip(skip)
+                    .limit(limit)
+                    .toArray();
+
+                res.send(result);
+            } catch (err) {
+                res.status(500).send({ error: 'Failed to fetch sessions' });
+            }
+        });
+
+        // get total count 
+        app.get('/approvedsessioncount', async (req, res) => {
+            try {
+                const count = await sessionCollection.countDocuments({ status: 'approved' });
+                res.send({ count });
+            } catch (error) {
+                console.error('Error fetching approved session count:', error);
+                res.status(500).send({ error: 'Failed to fetch count' });
+            }
+        });
+
+
         // ✅ Get session by ID
         app.get('/sesstion-byid/:id', async (req, res) => {
             const id = req.params.id;
@@ -52,7 +82,7 @@ async function run() {
         });
 
         // statuse change session 
-          app.patch('/sessions-status/:id', async (req, res) => {
+        app.patch('/sessions-status/:id', async (req, res) => {
             const id = req.params.id;
             const { status } = req.body;
 
@@ -446,8 +476,6 @@ async function run() {
         app.listen(port, () => {
             console.log(`Server running on http://localhost:${port}`);
         });
-
-
 
 
 
