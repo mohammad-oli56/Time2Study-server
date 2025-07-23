@@ -31,6 +31,8 @@ async function run() {
         const ordersCollection = db.collection("orders");
         const usersCollection = db.collection("users"); // Uncomment if needed
         const noteCollection = db.collection("notes")
+        const reviewCollection = db.collection("reviews")
+        const likeCollection = db.collection("likes")
 
         // ✅ Get all sessions
         app.get('/sessions-allget', async (req, res) => {
@@ -71,6 +73,49 @@ async function run() {
                 res.status(500).send({ error: 'Failed to fetch count' });
             }
         });
+
+        // review 
+        app.post('/reviews', async (req, res) => {
+            const review = req.body;
+            try {
+                const result = await reviewCollection.insertOne(review);
+                res.send(result);
+            } catch (err) {
+                res.status(500).send({ message: 'Failed to submit review' });
+            }
+        });
+
+        // get review
+        app.get('/reviews/:id', async (req, res) => {
+            const sessionId = req.params.id;
+            try {
+                const reviews = await reviewCollection.find({ sessionId }).toArray();
+                res.send(reviews);
+            } catch (err) {
+                res.status(500).send({ message: 'Failed to fetch reviews' });
+            }
+        });
+
+        // POST like
+        app.post('/likes', async (req, res) => {
+            const { sessionId, email,status } = req.body;
+            const alreadyLiked = await likeCollection.findOne({ sessionId, email });
+
+            if (alreadyLiked) {
+                return res.status(400).send({ message: 'Already liked' });
+            }
+
+            const result = await likeCollection.insertOne({ sessionId, email,status });
+            res.send(result);
+        });
+
+        // GET like data
+        app.get('/likes/:id', async (req, res) => {
+            const sessionId = req.params.id;
+            const likes = await likeCollection.find({ sessionId }).toArray();
+            res.send({ total: likes.length, likes });
+        });
+
 
 
         // ✅ Get session by ID
