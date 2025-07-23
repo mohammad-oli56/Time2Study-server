@@ -98,14 +98,14 @@ async function run() {
 
         // POST like
         app.post('/likes', async (req, res) => {
-            const { sessionId, email,status } = req.body;
+            const { sessionId, email, status } = req.body;
             const alreadyLiked = await likeCollection.findOne({ sessionId, email });
 
             if (alreadyLiked) {
                 return res.status(400).send({ message: 'Already liked' });
             }
 
-            const result = await likeCollection.insertOne({ sessionId, email,status });
+            const result = await likeCollection.insertOne({ sessionId, email, status });
             res.send(result);
         });
 
@@ -131,7 +131,7 @@ async function run() {
             const id = req.params.id;
             const { status } = req.body;
 
-            if (!['approved', 'rejected', 'not-approved'].includes(status)) {
+            if (!['approved', 'rejected', 'not-approved', 'pending'].includes(status)) {
                 return res.status(400).send({ message: 'Invalid status value' });
             }
 
