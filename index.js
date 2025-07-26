@@ -372,6 +372,28 @@ async function run() {
             }
         });
 
+        // admin session delete 
+        app.delete('/adminsession/:id', async (req, res) => {
+            const id = req.params.id
+            const query = { _id: new ObjectId(id) }
+            const result = await sessionCollection.deleteOne(query)
+            res.send(result)
+        })
+        // admin update session 
+        app.patch('/adminsession/:id', async (req, res) => {
+            const id = req.params.id;
+            const updateDoc = {
+                $set: req.body,
+            };
+
+            const result = await sessionCollection.updateOne(
+                { _id: new ObjectId(id) },
+                updateDoc
+            );
+
+            res.send(result);
+        });
+
 
         // get all user
         // app.get('/all-users', async (req, res) => {
