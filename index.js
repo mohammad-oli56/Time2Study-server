@@ -374,20 +374,54 @@ async function run() {
 
 
         // get all user
+        // app.get('/all-users', async (req, res) => {
+        //     const adminEmail = req.query.adminEmail;
+
+        //     try {
+        //         const result = await usersCollection
+        //             .find({ email: { $ne: adminEmail } }) 
+        //             .toArray();
+
+        //         res.send(result);
+        //     } catch (error) {
+        //         console.error(error);
+        //         res.status(500).send({ message: 'Server Error' });
+        //     }
+        // });
+
+        // get all user + search 
         app.get('/all-users', async (req, res) => {
             const adminEmail = req.query.adminEmail;
+            const search = req.query.search || "";
 
             try {
-                const result = await usersCollection
-                    .find({ email: { $ne: adminEmail } }) // $ne = not equal
-                    .toArray();
+                if (!adminEmail) {
+                    return res.status(403).send({ message: "Unauthorized access" });
+                }
 
-                res.send(result);
-            } catch (error) {
-                console.error(error);
-                res.status(500).send({ message: 'Server Error' });
+                const query = {
+                    $and: [
+                        {
+                            $or: [
+                                { name: { $regex: search, $options: 'i' } },
+                                { email: { $regex: search, $options: 'i' } }
+                            ]
+                        },
+                        {
+                            email: { $ne: adminEmail } // ✅ admin email exclude
+                        }
+                    ]
+                };
+
+                const users = await usersCollection.find(query).toArray();
+                res.send(users);
+
+            } catch (err) {
+                console.error("Error fetching users:", err);
+                res.status(500).send({ message: "Server Error", error: err.message });
             }
         });
+
 
         // update role
         app.patch('/users/:id', async (req, res) => {
