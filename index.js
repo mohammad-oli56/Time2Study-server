@@ -129,21 +129,33 @@ async function run() {
         // statuse change session 
         app.patch('/sessions-status/:id', async (req, res) => {
             const id = req.params.id;
-            const { status } = req.body;
+            const { status, fee } = req.body;
 
+            // Validate the status
             if (!['approved', 'rejected', 'not-approved', 'pending'].includes(status)) {
                 return res.status(400).send({ message: 'Invalid status value' });
             }
 
             try {
+                // Build update object dynamically
+                const updateFields = { status };
+
+                // Only update fee if it's provided and is a number
+                if (typeof fee === 'number' && fee >= 0) {
+                    updateFields.fee = fee;
+                }
+
                 const result = await sessionCollection.updateOne(
                     { _id: new ObjectId(id) },
-                    { $set: { status } }
+                    { $set: updateFields }
                 );
 
                 res.send(result);
             } catch (err) {
-                res.status(500).send({ message: 'Failed to update status', error: err.message });
+                res.status(500).send({
+                    message: 'Failed to update status or fee',
+                    error: err.message,
+                });
             }
         });
 
