@@ -331,7 +331,7 @@ async function run() {
         // for upload materials
         app.put('/upload/:id', async (req, res) => {
             const id = req.params.id;
-            const { material, message } = req.body;
+            const { material, message, images } = req.body;
 
             try {
                 const result = await sessionCollection.updateOne(
@@ -340,6 +340,7 @@ async function run() {
                         $set: {
                             material,
                             message,
+                            images, // this is the image URL
                             uploadedAt: new Date()
                         }
                     },
@@ -398,20 +399,20 @@ async function run() {
 
 
         // get all user
-        // app.get('/all-users', async (req, res) => {
-        //     const adminEmail = req.query.adminEmail;
+        app.get('/all-users', async (req, res) => {
+            const adminEmail = req.query.adminEmail;
 
-        //     try {
-        //         const result = await usersCollection
-        //             .find({ email: { $ne: adminEmail } }) 
-        //             .toArray();
+            try {
+                const result = await usersCollection
+                    .find({ email: { $ne: adminEmail } }) 
+                    .toArray();
 
-        //         res.send(result);
-        //     } catch (error) {
-        //         console.error(error);
-        //         res.status(500).send({ message: 'Server Error' });
-        //     }
-        // });
+                res.send(result);
+            } catch (error) {
+                console.error(error);
+                res.status(500).send({ message: 'Server Error' });
+            }
+        });
 
         // get all user + search 
         app.get('/all-users', async (req, res) => {
