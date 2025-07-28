@@ -25,11 +25,11 @@ const client = new MongoClient(uri, {
 
 async function run() {
     try {
-        await client.connect();
+        
         const db = client.db("time2study");
         const sessionCollection = db.collection("sessions");
         const ordersCollection = db.collection("orders");
-        const usersCollection = db.collection("users"); // Uncomment if needed
+        const usersCollection = db.collection("users"); 
         const noteCollection = db.collection("notes")
         const reviewCollection = db.collection("reviews")
         const likeCollection = db.collection("likes")
@@ -204,7 +204,7 @@ async function run() {
         //save or update user info in db
         app.post('/user', async (req, res) => {
             const userData = req.body
-            userData.role = 'customer'
+            userData.role = 'student'
             userData.created_at = new Date().toISOString()
             userData.last_login = new Date().toISOString()
 
@@ -399,7 +399,7 @@ async function run() {
 
 
         // get all user
-        app.get('/all-users', async (req, res) => {
+        app.get('/all-userss', async (req, res) => {
             const adminEmail = req.query.adminEmail;
 
             try {
@@ -613,7 +613,7 @@ run();
 
 // Root
 app.get('/', (req, res) => {
-    res.send("✅ Server is running: Assignment 11");
+    res.send("✅ Server is running: Assignment 12");
 });
 
 // Listen
