@@ -25,11 +25,11 @@ const client = new MongoClient(uri, {
 
 async function run() {
     try {
-        
+
         const db = client.db("time2study");
         const sessionCollection = db.collection("sessions");
         const ordersCollection = db.collection("orders");
-        const usersCollection = db.collection("users"); 
+        const usersCollection = db.collection("users");
         const noteCollection = db.collection("notes")
         const reviewCollection = db.collection("reviews")
         const likeCollection = db.collection("likes")
@@ -197,10 +197,27 @@ async function run() {
 
         //save order data in order collection
         app.post('/order', async (req, res) => {
-            const orderdata = req.body
-            const result = await ordersCollection.insertOne(orderdata)
-            res.send(result)
-        })
+            const orderData = req.body;
+
+            try {
+                // Check if the same user already booked this session
+                const existingOrder = await ordersCollection.findOne({
+                    email: orderData.email,
+                    sessionId: orderData.sessionId,
+                });
+
+                if (existingOrder) {
+                    return res.send({ message: 'Order already exists', insertedId: null });
+                }
+
+                // Insert new booking
+                const result = await ordersCollection.insertOne(orderData);
+                res.send(result);
+            } catch (err) {
+                console.error('Error inserting order:', err);
+                res.status(500).send({ message: 'Server error' });
+            }
+        });
         //save or update user info in db
         app.post('/user', async (req, res) => {
             const userData = req.body
@@ -404,7 +421,7 @@ async function run() {
 
             try {
                 const result = await usersCollection
-                    .find({ email: { $ne: adminEmail } }) 
+                    .find({ email: { $ne: adminEmail } })
                     .toArray();
 
                 res.send(result);
