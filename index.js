@@ -52,7 +52,7 @@ async function run() {
 
             try {
                 const result = await sessionCollection
-                    .find({ status: 'approved' })
+                    .find({ status: 'approved'})
                     .skip(skip)
                     .limit(limit)
                     .toArray();
